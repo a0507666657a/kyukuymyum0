@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAPPA Studio — AI Anime Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #12121a;
+    --bg3: #1a1a26;
+    --accent: #e63946;
+    --accent2: #ff6b6b;
+    --gold: #ffd166;
+    --teal: #06d6a0;
+    --text: #f0f0f8;
+    --muted: #8888aa;
+    --border: rgba(255,255,255,0.08);
+    --card: #16161f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* SCANLINE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.2rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,10,15,0.95);
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .logo span { color: var(--muted); -webkit-text-fill-color: var(--muted); font-size: 0.9rem; font-family: 'Space Mono', monospace; letter-spacing: 2px; display: block; margin-top: -4px; }
+  .header-actions { display: flex; gap: 10px; align-items: center; }
+  .btn-new {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 0.5rem 1.2rem;
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-new:hover { background: var(--accent2); transform: translateY(-1px); }
+  .session-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
+  /* LAYOUT */
+  .app-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    height: calc(100vh - 65px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    background: var(--bg2);
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar-section {
+    padding: 1.2rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.8rem;
+  }
+
+  /* CHARACTER CARDS */
+  .char-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem;
+    margin-bottom: 0.6rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .char-card:hover { border-color: var(--accent); transform: translateX(3px); }
+  .char-card.active { border-color: var(--gold); }
+  .char-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+    margin-bottom: 0.5rem;
+  }
+  .char-name { font-weight: 700; font-size: 0.9rem; margin-bottom: 2px; }
+  .char-role { font-size: 0.7rem; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .char-locked {
+    position: absolute; top: 8px; right: 8px;
+    font-size: 0.6rem;
+    color: var(--teal);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 1px;
+    background: rgba(6,214,160,0.1);
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid rgba(6,214,160,0.3);
+  }
+  .char-traits { font-size: 0.7rem; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+  /* ANIME INFO */
+  .anime-info {
+    padding: 1rem 1.2rem;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+  .anime-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    letter-spacing: 2px;
+    color: var(--gold);
+  }
+  .anime-genre {
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-top: 2px;
+  }
+  .anime-episode {
+    font-size: 0.8rem;
+    color: var(--teal);
+    margin-top: 6px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* MAIN CONTENT */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* SCENE VIEWER */
+  .scene-viewer {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2rem;
+    scroll-behavior: smooth;
+  }
+
+  /* WELCOME SCREEN */
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    text-align: center;
+    gap: 1.5rem;
+  }
+  .welcome-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 5rem;
+    letter-spacing: 8px;
+    line-height: 1;
+    background: linear-gradient(135deg, var(--accent), var(--gold), var(--teal));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+  .welcome-sub {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .welcome-desc {
+    font-size: 0.95rem;
+    color: var(--muted);
+    max-width: 480px;
+    line-height: 1.7;
+  }
+  .genre-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 500px;
+    width: 100%;
+  }
+  .genre-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 0.5rem;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+  .genre-btn:hover { border-color: var(--accent); background: rgba(230,57,70,0.1); transform: translateY(-2px); }
+  .genre-btn .genre-icon { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+  .genre-btn .genre-name { font-size: 0.8rem; font-weight: 700; display: block; }
+  .genre-btn .genre-desc { font-size: 0.65rem; color: var(--muted); display: block; margin-top: 2px; }
+
+  /* SCENE PANELS */
+  .scene-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+    animation: fadeSlide 0.4s ease;
+  }
+  @keyframes fadeSlide { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .scene-header {
+    padding: 0.8rem 1.2rem;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .scene-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: 2px;
+  }
+  .scene-title-text {
+    font-size: 0.85rem;
+    font-weight: 700;
+    flex: 1;
+  }
+  .scene-tags { display: flex; gap: 6px; }
+  .tag {
+    font-size: 0.6rem;
+    font-family: 'Space Mono', monospace;
+    padding: 2px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .tag-action { background: rgba(230,57,70,0.15); color: var(--accent); border: 1px solid rgba(230,57,70,0.3); }
+  .tag-dialogue { background: rgba(6,214,160,0.1); color: var(--teal); border: 1px solid rgba(6,214,160,0.3); }
+  .tag-drama { background: rgba(255,209,102,0.1); color: var(--gold); border: 1px solid rgba(255,209,102,0.3); }
+
+  /* VISUAL PANEL */
+  .visual-panel {
+    position: relative;
+    background: var(--bg);
+    min-height: 240px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .visual-art {
+    width: 100%;
+    min-height: 240px;
+    position: relative;
+  }
+  .visual-art canvas {
+    width: 100%;
+    display: block;
+  }
+  .scene-location-overlay {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.6);
+    background: rgba(0,0,0,0.5);
+    padding: 3px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+
+  /* CONTENT AREA */
+  .scene-content {
+    padding: 1.2rem 1.5rem;
+  }
+  .scene-narration {
+    font-size: 0.88rem;
+    line-height: 1.9;
+    color: #cccce0;
+    margin-bottom: 1rem;
+    font-style: italic;
+    border-left: 3px solid var(--accent);
+    padding-left: 1rem;
+  }
+  .dialogue-block { margin-bottom: 0.8rem; }
+  .dialogue-speaker {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .dialogue-line {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    background: var(--bg3);
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    border-left: 3px solid var(--border);
+  }
+  .scene-action {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-style: italic;
+    margin: 0.6rem 0;
+  }
+
+  /* LOADING */
+  .loading-scene {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    animation: fadeSlide 0.3s ease;
+  }
+  .loading-bars {
+    display: flex;
+    gap: 4px;
+    align-items: flex-end;
+    height: 30px;
+  }
+  .loading-bar {
+    width: 4px;
+    background: var(--accent);
+    border-radius: 2px;
+    animation: bar 1s ease-in-out infinite;
+  }
+  .loading-bar:nth-child(2) { animation-delay: 0.1s; background: var(--gold); }
+  .loading-bar:nth-child(3) { animation-delay: 0.2s; background: var(--teal); }
+  .loading-bar:nth-child(4) { animation-delay: 0.3s; background: var(--accent); }
+  .loading-bar:nth-child(5) { animation-delay: 0.4s; background: var(--gold); }
+  @keyframes bar {
+    0%,100%{height:8px} 50%{height:28px}
+  }
+  .loading-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .loading-text span { color: var(--accent); animation: blink 1.5s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* INPUT BAR */
+  .input-bar {
+    border-top: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    background: var(--bg2);
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .input-bar textarea {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.9rem;
+    resize: none;
+    min-height: 48px;
+    max-height: 120px;
+    outline: none;
+    transition: border-color 0.2s;
+    line-height: 1.5;
+  }
+  .input-bar textarea:focus { border-color: var(--accent); }
+  .input-bar textarea::placeholder { color: var(--muted); }
+  .btn-send {
+    background: var(--accent);
+    border: none;
+    color: white;
+    width: 48px; height: 48px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1.1rem;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .btn-send:hover { background: var(--accent2); transform: scale(1.05); }
+  .btn-send:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .input-hints {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .hint-chip {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-family: 'Space Mono', monospace;
+  }
+  .hint-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  .empty-chars {
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+    padding: 1rem;
+    font-style: italic;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .ep-counter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.8rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .ep-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); animation: pulse 2s infinite; }
+  .ep-text { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--muted); }
+
+  @media (max-width: 700px) {
+    .app-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .genre-grid { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">MAPPA<br><span>AI ANIME STUDIO</span></div>
+  <div class="header-actions">
+    <div class="session-badge" id="sessionBadge">SESSION: NEW</div>
+    <button class="btn-new" onclick="newAnime()">⊕ NEW ANIME</button>
+  </div>
+</header>
+
+<div class="app-layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div id="animeInfoBox"></div>
+    <div class="ep-counter" id="epCounter" style="display:none">
+      <div class="ep-dot"></div>
+      <div class="ep-text" id="epText">EPISODE 1 — IN PROGRESS</div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-title">⊙ CAST — LOCKED</div>
+      <div id="charList"><div class="empty-chars">No anime yet.<br>Start a story below.</div></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="scene-viewer" id="sceneViewer">
+      <div class="welcome" id="welcomeScreen">
+        <div class="welcome-logo">ANIME<br>STUDIO</div>
+        <div class="welcome-sub">Powered by Claude AI</div>
+        <div class="welcome-desc">Generate full anime episodes with persistent characters. Once your cast is created, they stay visually consistent throughout your story — just like a real studio production.</div>
+        <div class="genre-grid">
+          <button class="genre-btn" onclick="startWithGenre('Shonen action — epic battles and rival friendships')">
+            <span class="genre-icon">⚔️</span>
+            <span class="genre-name">SHONEN</span>
+            <span class="genre-desc">Battle & Growth</span>
+          </button>
+          <button class="genre-btn" onclick="startWithGenre('Dark fantasy — demons, cursed powers, psychological horror')">
+            <span class="genre-icon">👁️</span>
+            <span class="genre-name">DARK FANTASY</span>
+            <span class="genre-desc">Curses & Demons</span>
+          </button>
+          <button class="genre-btn" onclick="startWithGenre('Sci-fi mecha — giant robots, space war, pilot drama')">
+            <span class="genre-icon">🤖</span>
+            <span class="genre-name">MECHA</span>
+            <span class="genre-desc">Robots & War</span>
+          </button>
+          <button class="genre-btn" onclick="startWithGenre('Slice of life romance — high school, slow burn feelings')">
+            <span class="genre-icon">🌸</span>
+            <span class="genre-name">ROMANCE</span>
+            <span class="genre-desc">Slow Burn</span>
+          </button>
+          <button class="genre-btn" onclick="startWithGenre('Isekai adventure — transported to another world, RPG system')">
+            <span class="genre-icon">🌀</span>
+            <span class="genre-name">ISEKAI</span>
+            <span class="genre-desc">Another World</span>
+          </button>
+          <button class="genre-btn" onclick="startWithGenre('Psychological thriller — mind games, unreliable reality, conspiracy')">
+            <span class="genre-icon">🎭</span>
+            <span class="genre-name">PSYCHOLOGICAL</span>
+            <span class="genre-desc">Mind Games</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+        <div class="input-hints" id="inputHints">
+          <span class="hint-chip" onclick="useHint(this)">Continue the scene</span>
+          <span class="hint-chip" onclick="useHint(this)">Add a plot twist</span>
+          <span class="hint-chip" onclick="useHint(this)">Epic battle scene</span>
+          <span class="hint-chip" onclick="useHint(this)">Emotional confrontation</span>
+          <span class="hint-chip" onclick="useHint(this)">Reveal a secret</span>
+        </div>
+        <textarea id="userInput" placeholder="Describe what happens next, or ask to create a new anime..." rows="1"
+          onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      </div>
+      <button class="btn-send" id="sendBtn" onclick="sendMessage()">▶</button>
+    </div>
+  </main>
+</div>
+
+<script>
+const CLAUDE_API = "https://api.anthropic.com/v1/messages";
+
+// SESSION STATE
+let state = {
+  sessionId: null,
+  animeTitle: null,
+  genre: null,
+  synopsis: null,
+  characters: [],       // LOCKED for session
+  sceneCount: 0,
+  episodeCount: 1,
+  history: [],          // full conversation history
+  isLoading: false,
+  isInitialized: false
+};
+
+function newSession() {
+  state.sessionId = 'ANIME-' + Math.random().toString(36).substr(2,6).toUpperCase();
+  document.getElementById('sessionBadge').textContent = 'SESSION: ' + state.sessionId;
+}
+
+function newAnime() {
+  if (state.isLoading) return;
+  // Reset everything
+  state = {
+    sessionId: null,
+    animeTitle: null,
+    genre: null,
+    synopsis: null,
+    characters: [],
+    sceneCount: 0,
+    episodeCount: 1,
+    history: [],
+    isLoading: false,
+    isInitialized: false
+  };
+  newSession();
+  document.getElementById('animeInfoBox').innerHTML = '';
+  document.getElementById('epCounter').style.display = 'none';
+  document.getElementById('charList').innerHTML = '<div class="empty-chars">No anime yet.<br>Start a story below.</div>';
+  const viewer = document.getElementById('sceneViewer');
+  viewer.innerHTML = '';
+  // Re-show welcome
+  const welcome = document.createElement('div');
+  welcome.className = 'welcome';
+  welcome.id = 'welcomeScreen';
+  welcome.innerHTML = `
+    <div class="welcome-logo">ANIME<br>STUDIO</div>
+    <div class="welcome-sub">Powered by Claude AI</div>
+    <div class="welcome-desc">Generate full anime episodes with persistent characters. Once your cast is created, they stay visually consistent throughout your story — just like a real studio production.</div>
+    <div class="genre-grid">
+      <button class="genre-btn" onclick="startWithGenre('Shonen action — epic battles and rival friendships')"><span class="genre-icon">⚔️</span><span class="genre-name">SHONEN</span><span class="genre-desc">Battle & Growth</span></button>
+      <button class="genre-btn" onclick="startWithGenre('Dark fantasy — demons, cursed powers, psychological horror')"><span class="genre-icon">👁️</span><span class="genre-name">DARK FANTASY</span><span class="genre-desc">Curses & Demons</span></button>
+      <button class="genre-btn" onclick="startWithGenre('Sci-fi mecha — giant robots, space war, pilot drama')"><span class="genre-icon">🤖</span><span class="genre-name">MECHA</span><span class="genre-desc">Robots & War</span></button>
+      <button class="genre-btn" onclick="startWithGenre('Slice of life romance — high school, slow burn feelings')"><span class="genre-icon">🌸</span><span class="genre-name">ROMANCE</span><span class="genre-desc">Slow Burn</span></button>
+      <button class="genre-btn" onclick="startWithGenre('Isekai adventure — transported to another world, RPG system')"><span class="genre-icon">🌀</span><span class="genre-name">ISEKAI</span><span class="genre-desc">Another World</span></button>
+      <button class="genre-btn" onclick="startWithGenre('Psychological thriller — mind games, unreliable reality, conspiracy')"><span class="genre-icon">🎭</span><span class="genre-name">PSYCHOLOGICAL</span><span class="genre-desc">Mind Games</span></button>
+    </div>
+  `;
+  viewer.appendChild(welcome);
+}
+
+function startWithGenre(genre) {
+  document.getElementById('userInput').value = 'Create a new anime in this genre: ' + genre;
+  sendMessage();
+}
+
+function useHint(el) {
+  document.getElementById('userInput').value = el.textContent;
+  document.getElementById('userInput').focus();
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function buildSystemPrompt() {
+  let sys = `You are MAPPA Studio AI — a professional anime scriptwriter and world-builder. You generate cinematic, emotionally resonant anime stories in the style of MAPPA (Attack on Titan, Jujutsu Kaisen, Chainsaw Man).
+
+CRITICAL RULES:
+1. CHARACTER CONSISTENCY: Once characters are created, their appearance, personality, speech patterns, and abilities are LOCKED. Never change them. Reference the exact character sheets below.
+2. CINEMATIC QUALITY: Write like a real anime script — vivid action lines, emotional dialogue, atmospheric narration.
+3. STRUCTURED OUTPUT: Always respond in this exact JSON format (no markdown fences, pure JSON):
+{
+  "type": "scene",
+  "anime_title": "string (keep same after first creation)",
+  "genre": "string",
+  "episode": number,
+  "scene_number": number,
+  "scene_title": "string",
+  "location": "string",
+  "mood": "action|drama|dialogue|tension|calm|climax",
+  "narration": "string (atmospheric scene-setting)",
+  "content": [
+    {"type": "action", "text": "string"},
+    {"type": "dialogue", "speaker": "CHARACTER_NAME", "text": "string", "emotion": "string"},
+    {"type": "action", "text": "string"}
+  ],
+  "visual_palette": ["color1", "color2", "color3"],
+  "new_characters": [
+    {
+      "name": "string",
+      "role": "protagonist|antagonist|supporting|comic|mentor",
+      "age": "string",
+      "appearance": "DETAILED: hair color/style, eye color, skin tone, height, build, distinctive features, usual outfit — BE SPECIFIC AND PERMANENT",
+      "personality": "string",
+      "speech_style": "string",
+      "abilities": "string",
+      "avatar_emoji": "single emoji representing them",
+      "color": "hex color for their name display"
+    }
+  ]
+}
+
+If this is the FIRST message: create 3-5 characters with VERY detailed appearance descriptions. These are permanently locked.
+new_characters array should be empty [] after first scene (unless plot introduces a new character).`;
+
+  if (state.characters.length > 0) {
+    sys += `\n\n===LOCKED CHARACTER ROSTER (DO NOT CHANGE)===\n`;
+    state.characters.forEach(c => {
+      sys += `\n[${c.name.toUpperCase()}]\nRole: ${c.role}\nAppearance (FIXED): ${c.appearance}\nPersonality: ${c.personality}\nSpeech: ${c.speech_style}\nAbilities: ${c.abilities}\n`;
+    });
+  }
+
+  if (state.animeTitle) {
+    sys += `\n\n===CURRENT ANIME===\nTitle: ${state.animeTitle}\nGenre: ${state.genre}\nEpisode: ${state.episodeCount}\nScene: ${state.sceneCount}`;
+  }
+
+  return sys;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const msg = input.value.trim();
+  if (!msg || state.isLoading) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  state.isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  // Remove welcome screen
+  const welcome = document.getElementById('welcomeScreen');
+  if (welcome) welcome.remove();
+
+  // Add to history
+  state.history.push({ role: 'user', content: msg });
+
+  // Show loading
+  const loadingEl = showLoading();
+
+  try {
+    const response = await fetch(CLAUDE_API, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': 'sk-ant-api03-placeholder', // Uses Anthropic API via built-in proxy
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2500,
+        system: buildSystemPrompt(),
+        messages: state.history
+      })
+    });
+
+    const data = await response.json();
+    const rawText = data.content?.map(b => b.text || '').join('') || '';
+
+    // Parse JSON response
+    let parsed;
+    try {
+      const clean = rawText.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+      parsed = JSON.parse(clean);
+    } catch(e) {
+      // Fallback: try to extract JSON
+      const match = rawText.match(/\{[\s\S]*\}/);
+      if (match) parsed = JSON.parse(match[0]);
+      else throw new Error('Could not parse response');
+    }
+
+    // Add assistant response to history
+    state.history.push({ role: 'assistant', content: rawText });
+
+    // Update state
+    if (!state.animeTitle && parsed.anime_title) {
+      state.animeTitle = parsed.anime_title;
+      state.genre = parsed.genre;
+      state.isInitialized = true;
+      updateAnimeInfo();
+    }
+    state.sceneCount = parsed.scene_number || (state.sceneCount + 1);
+    state.episodeCount = parsed.episode || state.episodeCount;
+
+    // Lock new characters
+    if (parsed.new_characters && parsed.new_characters.length > 0) {
+      parsed.new_characters.forEach(c => {
+        if (!state.characters.find(x => x.name === c.name)) {
+          state.characters.push(c);
+        }
+      });
+      updateCharList();
+    }
+
+    updateEpCounter();
+
+    // Remove loading, render scene
+    loadingEl.remove();
+    renderScene(parsed);
+
+  } catch (err) {
+    loadingEl.remove();
+    showError(err.message);
+    // Remove last history entry on error
+    state.history.pop();
+  }
+
+  state.isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function showLoading() {
+  const el = document.createElement('div');
+  el.className = 'loading-scene';
+  el.innerHTML = `
+    <div class="loading-bars">
+      <div class="loading-bar"></div>
+      <div class="loading-bar"></div>
+      <div class="loading-bar"></div>
+      <div class="loading-bar"></div>
+      <div class="loading-bar"></div>
+    </div>
+    <div class="loading-text">ANIMATING SCENE<span>...</span></div>
+  `;
+  const viewer = document.getElementById('sceneViewer');
+  viewer.appendChild(el);
+  viewer.scrollTop = viewer.scrollHeight;
+  return el;
+}
+
+function showError(msg) {
+  const el = document.createElement('div');
+  el.style.cssText = 'background:rgba(230,57,70,0.1);border:1px solid rgba(230,57,70,0.3);border-radius:8px;padding:1rem 1.5rem;margin-bottom:1rem;color:#ff6b6b;font-size:0.85rem;font-family:Space Mono,monospace;';
+  el.textContent = 'ERROR: ' + msg;
+  document.getElementById('sceneViewer').appendChild(el);
+}
+
+function getMoodTag(mood) {
+  const map = {
+    action: 'tag-action',
+    drama: 'tag-drama',
+    dialogue: 'tag-dialogue',
+    tension: 'tag-action',
+    calm: 'tag-dialogue',
+    climax: 'tag-action'
+  };
+  return map[mood] || 'tag-dialogue';
+}
+
+function renderScene(data) {
+  const viewer = document.getElementById('sceneViewer');
+
+  const panel = document.createElement('div');
+  panel.className = 'scene-panel';
+
+  // Header
+  const moodClass = getMoodTag(data.mood);
+  panel.innerHTML = `
+    <div class="scene-header">
+      <div class="scene-num">EP.${data.episode || 1} SC.${data.scene_number || state.sceneCount}</div>
+      <div class="scene-title-text">${data.scene_title || 'Scene'}</div>
+      <div class="scene-tags">
+        <span class="tag ${moodClass}">${(data.mood || 'drama').toUpperCase()}</span>
+      </div>
+    </div>
+  `;
+
+  // Visual art panel (generative)
+  const colors = data.visual_palette || ['#1a1a2e', '#e63946', '#ffd166'];
+  const artDiv = document.createElement('div');
+  artDiv.className = 'visual-panel';
+  const canvas = document.createElement('canvas');
+  canvas.width = 600; canvas.height = 200;
+  canvas.style.cssText = 'width:100%;height:200px;display:block;';
+  artDiv.appendChild(canvas);
+  const locOverlay = document.createElement('div');
+  locOverlay.className = 'scene-location-overlay';
+  locOverlay.textContent = '📍 ' + (data.location || 'Unknown');
+  artDiv.appendChild(locOverlay);
+  panel.appendChild(artDiv);
+
+  // Draw scene art after append
+  setTimeout(() => drawSceneArt(canvas, colors, data.mood, data.scene_number), 50);
+
+  // Content
+  const contentDiv = document.createElement('div');
+  contentDiv.className = 'scene-content';
+
+  if (data.narration) {
+    contentDiv.innerHTML += `<div class="scene-narration">${data.narration}</div>`;
+  }
+
+  if (data.content) {
+    data.content.forEach(item => {
+      if (item.type === 'dialogue') {
+        const char = state.characters.find(c => c.name === item.speaker) || {};
+        const color = char.color || '#e63946';
+        contentDiv.innerHTML += `
+          <div class="dialogue-block">
+            <div class="dialogue-speaker" style="color:${color}">${item.speaker}${item.emotion ? ` <span style="color:var(--muted);font-size:0.6rem">[${item.emotion}]</span>` : ''}</div>
+            <div class="dialogue-line">"${item.text}"</div>
+          </div>`;
+      } else if (item.type === 'action') {
+        contentDiv.innerHTML += `<div class="scene-action">— ${item.text}</div>`;
+      }
+    });
+  }
+
+  panel.appendChild(contentDiv);
+  viewer.appendChild(panel);
+  viewer.scrollTop = viewer.scrollHeight;
+}
+
+function drawSceneArt(canvas, colors, mood, sceneNum) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, colors[0] || '#0a0a1f');
+  bg.addColorStop(1, adjustHex(colors[0] || '#0a0a1f', -20));
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const seed = (sceneNum || 1) * 137;
+  const rng = (n) => Math.abs(Math.sin(seed + n) * 10000) % 1;
+
+  // Draw mood-specific elements
+  if (mood === 'action' || mood === 'climax') {
+    // Speed lines
+    ctx.save();
+    for (let i = 0; i < 20; i++) {
+      const angle = rng(i) * Math.PI * 2;
+      const len = 80 + rng(i+100) * 200;
+      const cx = W * 0.5, cy = H * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(angle)*len, cy + Math.sin(angle)*len);
+      ctx.strokeStyle = `${colors[1] || '#e63946'}${Math.floor(rng(i+200)*80+20).toString(16).padStart(2,'0')}`;
+      ctx.lineWidth = 0.5 + rng(i+300) * 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Central burst
+    const grad = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, 120);
+    grad.addColorStop(0, `${colors[1] || '#e63946'}60`);
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  } else if (mood === 'drama' || mood === 'tension') {
+    // Diagonal light beams
+    for (let i = 0; i < 5; i++) {
+      ctx.save();
+      ctx.translate(rng(i)*W, 0);
+      ctx.rotate(0.2);
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, `${colors[1] || '#ffd166'}15`);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.fillRect(-10, 0, 30 + rng(i+5)*40, H);
+      ctx.restore();
+    }
+  } else {
+    // Particle field for calm/dialogue
+    for (let i = 0; i < 30; i++) {
+      ctx.beginPath();
+      ctx.arc(rng(i)*W, rng(i+50)*H, 1+rng(i+100)*3, 0, Math.PI*2);
+      ctx.fillStyle = `${colors[1] || '#06d6a0'}${Math.floor(rng(i+150)*60+20).toString(16).padStart(2,'0')}`;
+      ctx.fill();
+    }
+  }
+
+  // Horizon line
+  const grad2 = ctx.createLinearGradient(0, H*0.5, 0, H);
+  grad2.addColorStop(0, 'transparent');
+  grad2.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = grad2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Silhouette shapes
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  // Ground
+  ctx.beginPath();
+  ctx.moveTo(0, H*0.75);
+  for (let x = 0; x <= W; x += 20) {
+    ctx.lineTo(x, H*0.75 + Math.sin(x/40 + seed)*8 + rng(x/20)*5);
+  }
+  ctx.lineTo(W, H); ctx.lineTo(0, H);
+  ctx.fill();
+
+  // Character silhouettes
+  const numSils = Math.min(state.characters.length, 3);
+  for (let i = 0; i < numSils; i++) {
+    const x = W * (0.25 + i * 0.25) + (rng(i+999)*40-20);
+    const y = H * 0.5;
+    const h = 60 + rng(i+888)*30;
+    drawSilhouette(ctx, x, y + (H*0.75 - y - h), h, colors[i % colors.length]);
+  }
+}
+
+function drawSilhouette(ctx, x, baseY, h, color) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  // Body
+  ctx.fillRect(x - h*0.12, baseY + h*0.35, h*0.24, h*0.55);
+  // Head
+  ctx.beginPath();
+  ctx.arc(x, baseY + h*0.12, h*0.12, 0, Math.PI*2);
+  ctx.fill();
+  // Arms
+  ctx.fillRect(x - h*0.22, baseY + h*0.38, h*0.1, h*0.35);
+  ctx.fillRect(x + h*0.12, baseY + h*0.38, h*0.1, h*0.35);
+  ctx.restore();
+}
+
+function adjustHex(hex, amount) {
+  try {
+    const num = parseInt(hex.replace('#',''), 16);
+    const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+    const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + amount));
+    const b = Math.max(0, Math.min(255, (num & 0xff) + amount));
+    return `#${((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}`;
+  } catch { return hex; }
+}
+
+function updateCharList() {
+  const list = document.getElementById('charList');
+  if (state.characters.length === 0) {
+    list.innerHTML = '<div class="empty-chars">No characters yet.</div>';
+    return;
+  }
+  list.innerHTML = state.characters.map((c, i) => `
+    <div class="char-card ${i===0?'active':''}" onclick="showCharDetail(${i})">
+      <div class="char-locked">LOCKED</div>
+      <div class="char-avatar" style="background:${c.color || '#e63946'}22; font-size:1.3rem;">${c.avatar_emoji || '👤'}</div>
+      <div class="char-name" style="color:${c.color || 'var(--text)'}">${c.name}</div>
+      <div class="char-role">${(c.role || 'CHARACTER').toUpperCase()} · ${c.age || '??'}</div>
+      <div class="char-traits">${c.appearance ? c.appearance.substring(0,80)+'...' : ''}</div>
+    </div>
+  `).join('');
+}
+
+function showCharDetail(i) {
+  const c = state.characters[i];
+  if (!c) return;
+  // Highlight card
+  document.querySelectorAll('.char-card').forEach((el,idx) => el.classList.toggle('active', idx===i));
+  // Show in scene viewer as info panel
+  const panel = document.createElement('div');
+  panel.className = 'scene-panel';
+  panel.style.borderColor = c.color || 'var(--accent)';
+  panel.innerHTML = `
+    <div class="scene-header">
+      <div class="scene-num">${c.avatar_emoji || '👤'}</div>
+      <div class="scene-title-text" style="color:${c.color}">${c.name} — CHARACTER SHEET</div>
+      <span class="tag" style="background:rgba(6,214,160,0.1);color:var(--teal);border:1px solid rgba(6,214,160,0.3)">LOCKED</span>
+    </div>
+    <div class="scene-content">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem;font-size:0.82rem;">
+        <div><div style="color:var(--muted);font-family:Space Mono,monospace;font-size:0.65rem;letter-spacing:2px;margin-bottom:3px">ROLE</div><div>${c.role} · ${c.age}</div></div>
+        <div><div style="color:var(--muted);font-family:Space Mono,monospace;font-size:0.65rem;letter-spacing:2px;margin-bottom:3px">SPEECH STYLE</div><div>${c.speech_style || '—'}</div></div>
+        <div style="grid-column:span 2"><div style="color:var(--muted);font-family:Space Mono,monospace;font-size:0.65rem;letter-spacing:2px;margin-bottom:3px">APPEARANCE (FIXED)</div><div style="line-height:1.7">${c.appearance}</div></div>
+        <div style="grid-column:span 2"><div style="color:var(--muted);font-family:Space Mono,monospace;font-size:0.65rem;letter-spacing:2px;margin-bottom:3px">PERSONALITY</div><div>${c.personality}</div></div>
+        ${c.abilities ? `<div style="grid-column:span 2"><div style="color:var(--muted);font-family:Space Mono,monospace;font-size:0.65rem;letter-spacing:2px;margin-bottom:3px">ABILITIES</div><div>${c.abilities}</div></div>` : ''}
+      </div>
+    </div>
+  `;
+  document.getElementById('sceneViewer').appendChild(panel);
+  document.getElementById('sceneViewer').scrollTop = document.getElementById('sceneViewer').scrollHeight;
+}
+
+function updateAnimeInfo() {
+  if (!state.animeTitle) return;
+  document.getElementById('animeInfoBox').innerHTML = `
+    <div class="anime-info">
+      <div class="anime-title">${state.animeTitle}</div>
+      <div class="anime-genre">${state.genre || ''}</div>
+      <div class="anime-episode">EP.${state.episodeCount} — SCENE ${state.sceneCount}</div>
+    </div>
+  `;
+}
+
+function updateEpCounter() {
+  const el = document.getElementById('epCounter');
+  el.style.display = 'flex';
+  document.getElementById('epText').textContent = `EPISODE ${state.episodeCount} — SCENE ${state.sceneCount}`;
+  updateAnimeInfo();
+}
+
+// Init
+newSession();
+</script>
+</body>
+</html>
